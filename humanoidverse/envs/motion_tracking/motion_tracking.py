@@ -82,6 +82,7 @@ class LeggedRobotMotionTracking(LeggedRobotBase):
                                             'root_lin_vel':[], 'root_ang_vel':[], 'dof_vel':[]}
                 self.motion_times_buf = []
                 self.start_save = False
+                self.total_complete_trajs=0
 
         else:
             self.save_motion = False
@@ -273,7 +274,7 @@ class LeggedRobotMotionTracking(LeggedRobotBase):
         self._rigid_body_vel_extend = torch.cat([self.simulator._rigid_body_vel, extend_curr_vel], dim=1)
 
         ################### Compute differences #####################
-
+        # import ipdb; ipdb.set_trace()
         ## diff compute - kinematic position
         self.dif_global_body_pos = ref_body_pos_extend - self._rigid_body_pos_extend
         # import ipdb; ipdb.set_trace()
@@ -487,8 +488,16 @@ class LeggedRobotMotionTracking(LeggedRobotBase):
         
         if self.save_motion:    
             motion_times = (self.episode_length_buf) * self.dt + self.motion_start_times
-
-            if (len(self.motions_for_saving['dof'])) > self.config.save_total_steps:
+            # if torch.any(motion_times>3.5):
+            # import ipdb;ipdb.set_trace()
+            print(f"{motion_times=}")
+            # print(f"{self.motion_len=}")
+            # print(self.episode_length_buf>=self.motion_len//self.dt)
+            print(f"{self.total_complete_trajs=}")
+            self.total_complete_trajs+=torch.sum(self.episode_length_buf>=self.motion_len//self.dt)
+            # if (len(self.motions_for_saving['dof'])) > self.config.save_total_steps:
+            if self.total_complete_trajs>=self.config.save_total_traj:
+                # import ipdb;ipdb.set_trace()
                 for k, v in self.motions_for_saving.items():
                     self.motions_for_saving[k] = torch.stack(v[3:]).transpose(0,1).numpy()
                 
@@ -511,7 +520,7 @@ class LeggedRobotMotionTracking(LeggedRobotBase):
                 import sys
                 sys.exit()
 
-            root_trans = self.simulator.robot_root_states[:, 0:3].cpu()
+            root_trans = self.simulator.robot_root_states[:, 0:3].cpu() - self.env_origins.cpu()
             if self.config.simulator.config.name == "isaacgym":
                 root_rot = self.simulator.robot_root_states[:, 3:7].cpu() # xyzw
             elif self.config.simulator.config.name == "isaacsim":
@@ -524,7 +533,8 @@ class LeggedRobotMotionTracking(LeggedRobotBase):
             dof = self.simulator.dof_pos.cpu()
             # T, num_env, J, 3
             # print(self._motion_lib.mesh_parsers.dof_axis)
-            pose_aa = torch.cat([root_rot_vec[:, None, :], self._motion_lib.mesh_parsers.dof_axis * dof[:, :, None], torch.zeros((self.num_envs, self.num_augment_joint, 3))], axis = 1)
+            # import ipdb;ipdb.set_trace()
+            pose_aa = torch.cat([root_rot_vec[:, None, :], self._motion_lib.mesh_parsers.dof_axis.cpu() * dof[:, :, None], torch.zeros((self.num_envs, self.num_augment_joint, 3), device='cpu')], axis = 1)
             self.motions_for_saving['root_trans_offset'].append(root_trans)
             self.motions_for_saving['root_rot'].append(root_rot)
             self.motions_for_saving['dof'].append(dof)

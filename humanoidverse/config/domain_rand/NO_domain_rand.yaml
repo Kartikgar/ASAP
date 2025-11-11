@@ -5,6 +5,9 @@ defaults:
   - domain_rand_base
 
 domain_rand:
+  cotrain_with_without_delta_a: False
+  rescale_delta_a: false
+  without_delta_a_ratio: 0.5
   push_robots : False
   push_interval_s : [5, 10]
   max_push_vel_xy : 1.0

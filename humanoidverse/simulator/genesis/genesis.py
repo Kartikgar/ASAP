@@ -62,8 +62,8 @@ class Genesis(BaseSimulator):
             ),
             viewer_options=gs.options.ViewerOptions(
                 max_FPS=int(1 / self.sim_dt * self.sim_cfg.sim.control_decimation),
-                camera_pos=(5.0, 5.0, 3.0),
-                camera_lookat=(0.0, 0.0, 3.0),
+                camera_pos=(5.0, 0.0, 2.5),
+                camera_lookat=(0.0, 0.0, 0.5),
                 camera_fov=40,
             ),
             rigid_options=gs.options.RigidOptions(
