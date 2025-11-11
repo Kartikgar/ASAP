@@ -574,8 +574,8 @@ class IsaacGym(BaseSimulator):
 
         sim_params = self.sim_params
         if sim_params.up_axis == gymapi.UP_AXIS_Z:
-            cam_pos = gymapi.Vec3(5.0, 5.0, 3.0)
-            cam_target = gymapi.Vec3(0.0, 0.0, 3.0)
+            cam_pos = gymapi.Vec3(5.0, 0, 2.5)
+            cam_target = gymapi.Vec3(0.0, 0.0, .5)
         else:
             cam_pos = gymapi.Vec3(20.0, 3.0, 25.0)
             cam_target = gymapi.Vec3(10.0, 0.0, 15.0)
@@ -703,7 +703,7 @@ class IsaacGym(BaseSimulator):
                     video = cv2.VideoWriter(
                         str(self.curr_user_recording_name) + ".mp4",
                         fourcc,
-                        50,
+                        30,
                         (width, height),
                     )
 
