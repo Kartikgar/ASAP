@@ -1,7 +1,8 @@
 import os
 import sys
 from pathlib import Path
-
+os.environ.setdefault('HIP_PATH', '/nonexistent')
+os.environ.setdefault('ROCM_PATH', '/nonexistent')
 import hydra
 from hydra.utils import instantiate
 from hydra.core.hydra_config import HydraConfig
@@ -105,7 +106,7 @@ def main(override_config: OmegaConf):
             
     simulator_type = config.simulator['_target_'].split('.')[-1]
     if simulator_type == 'IsaacSim':
-        from omni.isaac.lab.app import AppLauncher
+        from isaaclab.app import AppLauncher
         import argparse
         parser = argparse.ArgumentParser(description="Evaluate an RL agent with RSL-RL.")
         AppLauncher.add_app_launcher_args(parser)
