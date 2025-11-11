@@ -62,8 +62,8 @@ class Genesis(BaseSimulator):
             ),
             viewer_options=gs.options.ViewerOptions(
                 max_FPS=int(1 / self.sim_dt * self.sim_cfg.sim.control_decimation),
-                camera_pos=(2.0, 0.0, 2.5),
-                camera_lookat=(0.0, 0.0, 0.5),
+                camera_pos=(5.0, 5.0, 3.0),
+                camera_lookat=(0.0, 0.0, 3.0),
                 camera_fov=40,
             ),
             rigid_options=gs.options.RigidOptions(
@@ -135,7 +135,8 @@ class Genesis(BaseSimulator):
 
         dof_names_list = copy.deepcopy(self.robot_cfg.dof_names)
 
-        self.genesis_link_names = [link.name for link in self.robot.links]
+        # self.genesis_link_names = [link.name for link in self.robot.links]
+        self.genesis_link_names = [link.name for link in self.robot.links if link.name!="base"]
         self.humanoidverse_link_names = self.robot_cfg.body_names
         self.link_mapping_genesis_to_humanoidverse_idx = [self.genesis_link_names.index(name) for name in self.humanoidverse_link_names]
         
@@ -163,6 +164,8 @@ class Genesis(BaseSimulator):
             int: Index of the rigid body.
         """
         for link in self.robot.links:
+            if link.name=="base":
+                continue
             flag = False
             if body_name in link.name:
                 return link.idx - self.robot.link_start
@@ -179,7 +182,9 @@ class Genesis(BaseSimulator):
         """
         # build
         self.num_envs = num_envs
-        self._body_list = [link.name for link in self.robot.links]
+        self._body_list = [link.name for link in self.robot.links if link.name!="base"]
+        # self._body_list = [link.name for link in self.robot.links]
+        # import ipdb;ipdb.set_trace()
         # build a body list that are compatible with the robot_config
         # self._body_list = []
         # for body_name in self.robot_cfg.body_names:
@@ -415,9 +420,23 @@ class Genesis(BaseSimulator):
         # self.scene.clear_debug_objects()
         pass
 
+    # def draw_sphere(self, pos, radius, color, env_id, pos_id=0):
+    #     # self.scene.draw_debug_sphere(pos, radius, color)
+    #     import ipdb; ipdb.set_trace()
+    #     self.visualize_entities[pos_id].set_pos(pos.reshape(1, 3))
     def draw_sphere(self, pos, radius, color, env_id, pos_id=0):
-        # self.scene.draw_debug_sphere(pos, radius, color)
-        self.visualize_entities[pos_id].set_pos(pos.reshape(1, 3))
-
+    # self.scene.draw_debug_sphere(pos, radius, color)
+    # Handle tensor shape properly for Genesis
+        if pos.dim() == 1:
+            # pos has shape (3,), expand to (num_envs, 3)
+            pos_expanded = pos.unsqueeze(0).expand(self.num_envs, -1)
+        elif pos.dim() == 2 and pos.shape[0] == 1:
+            # pos has shape (1, 3), expand to (num_envs, 3)
+            pos_expanded = pos.expand(self.num_envs, -1)
+        else:
+            # pos already has correct shape (num_envs, 3)
+            pos_expanded = pos
+        
+        self.visualize_entities[pos_id].set_pos(pos_expanded)
     def draw_line(self, start_point, end_point, color, env_id):
         pass
