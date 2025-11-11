@@ -139,20 +139,46 @@ class PPO(BaseAlgo):
         # import ipdb; ipdb.set_trace()
         if ckpt_path is not None:
             logger.info(f"Loading checkpoint from {ckpt_path}")
-            loaded_dict = torch.load(ckpt_path, map_location=self.device)
-            self.actor.load_state_dict(loaded_dict["actor_model_state_dict"])
-            self.critic.load_state_dict(loaded_dict["critic_model_state_dict"])
-            if self.load_optimizer:
-                self.actor_optimizer.load_state_dict(loaded_dict["actor_optimizer_state_dict"])
-                self.critic_optimizer.load_state_dict(loaded_dict["critic_optimizer_state_dict"])
-                self.actor_learning_rate = loaded_dict['actor_optimizer_state_dict']['param_groups'][0]['lr']
-                self.critic_learning_rate = loaded_dict['critic_optimizer_state_dict']['param_groups'][0]['lr']
-                self.set_learning_rate(self.actor_learning_rate, self.critic_learning_rate)
-                logger.info(f"Optimizer loaded from checkpoint")
-                logger.info(f"Actor Learning rate: {self.actor_learning_rate}")
-                logger.info(f"Critic Learning rate: {self.critic_learning_rate}")
-            self.current_learning_iteration = loaded_dict["iter"]
-            return loaded_dict["infos"]
+            
+            # Check file extension to determine loading method
+            file_extension = os.path.splitext(ckpt_path)[1].lower()
+            
+            if file_extension in ['.onnx']:
+                # Load ONNX model using onnxruntime
+                import onnxruntime
+                self.onnx_session = onnxruntime.InferenceSession(ckpt_path)
+                self.onnx_input_name = self.onnx_session.get_inputs()[0].name
+                self.onnx_output_name = self.onnx_session.get_outputs()[0].name
+                
+                # Create ONNX inference function
+                def onnx_act(obs):
+                    return self.onnx_session.run([self.onnx_output_name], {self.onnx_input_name: obs})[0]
+                
+                # Override the actor's act method for ONNX inference
+                self.actor.act = onnx_act
+                self.actor.act_inference = onnx_act
+                
+                logger.info("ONNX model loaded successfully")
+                return None  # No checkpoint info to return for ONNX
+                
+            elif file_extension in ['.pt', '.pth']:
+                # Load PyTorch checkpoint
+                loaded_dict = torch.load(ckpt_path, map_location=self.device)
+                self.actor.load_state_dict(loaded_dict["actor_model_state_dict"])
+                self.critic.load_state_dict(loaded_dict["critic_model_state_dict"])
+                if self.load_optimizer:
+                    self.actor_optimizer.load_state_dict(loaded_dict["actor_optimizer_state_dict"])
+                    self.critic_optimizer.load_state_dict(loaded_dict["critic_optimizer_state_dict"])
+                    self.actor_learning_rate = loaded_dict['actor_optimizer_state_dict']['param_groups'][0]['lr']
+                    self.critic_learning_rate = loaded_dict['critic_optimizer_state_dict']['param_groups'][0]['lr']
+                    self.set_learning_rate(self.actor_learning_rate, self.critic_learning_rate)
+                    logger.info(f"Optimizer loaded from checkpoint")
+                    logger.info(f"Actor Learning rate: {self.actor_learning_rate}")
+                    logger.info(f"Critic Learning rate: {self.critic_learning_rate}")
+                self.current_learning_iteration = loaded_dict["iter"]
+                return loaded_dict["infos"]
+            else:
+                raise ValueError(f"Unsupported model format: {file_extension}. Supported formats: .pt, .pth, .onnx")
 
     def save(self, path, infos=None):
         logger.info(f"Saving checkpoint to {path}")
